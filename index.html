@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Archivador</title>
+  <meta name="description" content="Archivador: tus documentos de Drive ordenados por módulo y proyecto">
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#E9EDF2" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#11171E" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="Archivador">
+
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@500;600&family=Instrument+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="pagina">
+    <header class="cabecera">
+      <div>
+        <h1>Archivador</h1>
+        <p id="estado" aria-live="polite">Preparando…</p>
+      </div>
+      <div class="acciones">
+        <button type="button" id="boton-actualizar" class="boton" hidden>Actualizar</button>
+        <button type="button" id="boton-salir" class="boton" hidden>Salir</button>
+      </div>
+    </header>
+
+    <div id="aviso" class="aviso" role="status" hidden>
+      <span id="aviso-texto"></span>
+      <button type="button" id="aviso-boton" class="boton" hidden></button>
+    </div>
+
+    <section id="entrada" class="entrada" hidden>
+      <h2>Entra con tu cuenta de Google</h2>
+      <p>La app lee tus documentos de Drive para ordenarlos aquí. Solo renombra o mueve algo cuando tú lo confirmas, y nunca borra nada.</p>
+      <button type="button" id="boton-entrar" class="boton boton-principal">Entrar con Google</button>
+    </section>
+
+    <div id="contenido" hidden>
+      <div class="herramientas">
+        <input id="buscador" type="search" placeholder="Buscar por nombre o sigla" aria-label="Buscar documentos">
+        <div class="filtros" id="filtros"></div>
+      </div>
+      <section class="zona"><h2>Módulos</h2><div class="rejilla" id="zona-daw"></div></section>
+      <section class="zona"><h2>Proyectos</h2><div class="rejilla" id="zona-proy"></div></section>
+      <section class="zona" id="zona-otros-caja" hidden><h2>Fuera de DAW y Proyectos</h2><div class="rejilla" id="zona-otros"></div></section>
+      <p class="leyenda">D Google Docs · W Word · P PDF · Los README y demás .md no salen aquí.</p>
+    </div>
+  </main>
+
+  <dialog id="dialogo">
+    <form id="dialogo-form" method="dialog">
+      <h2>Editar documento</h2>
+      <label for="campo-nombre">Nombre</label>
+      <div class="campo-nombre">
+        <input id="campo-nombre" autocomplete="off" required>
+        <span id="campo-extension"></span>
+      </div>
+      <label for="campo-carpeta">Módulo o proyecto</label>
+      <select id="campo-carpeta"></select>
+      <p id="dialogo-resumen" class="dialogo-resumen" aria-live="polite"></p>
+      <p id="dialogo-error" class="dialogo-error" role="alert" hidden></p>
+      <div class="dialogo-botones">
+        <button type="button" id="dialogo-cancelar" class="boton">Cancelar</button>
+        <button type="submit" id="dialogo-guardar" class="boton boton-principal">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="config.js"></script>
+  <script src="clasificar.js"></script>
+  <script src="drive.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

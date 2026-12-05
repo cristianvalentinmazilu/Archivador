@@ -1,7 +1,7 @@
 // Service worker de Arch: guarda la página para que abra aunque no haya conexión.
 // Nunca guarda las respuestas de Google: solo los archivos de esta web.
 
-const CACHE = 'arch-v1';
+const CACHE = 'arch-v2';
 
 const ARCHIVOS = [
   './',
@@ -21,6 +21,7 @@ const ARCHIVOS = [
   'js/ui/vistas.js',
   'manifest.webmanifest',
   'icons/favicon-64.png',
+  'icons/logo.png',
   'icons/apple-touch-icon.png',
   'icons/icon-192.png',
   'icons/icon-512.png'

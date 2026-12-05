@@ -1,18 +1,26 @@
-// Service worker de Archivador: guarda la página para que abra aunque no haya conexión.
+// Service worker de Arch: guarda la página para que abra aunque no haya conexión.
 // Nunca guarda las respuestas de Google: solo los archivos de esta web.
 
-const CACHE = 'archivador-v1';
+const CACHE = 'arch-v1';
 
 const ARCHIVOS = [
   './',
   'index.html',
   'styles.css',
   'config.js',
-  'clasificar.js',
-  'drive.js',
-  'app.js',
+  'js/app.js',
+  'js/datos/almacen.js',
+  'js/datos/drive.js',
+  'js/datos/sincronizar.js',
+  'js/logica/clasificar.js',
+  'js/logica/config.js',
+  'js/logica/vistas.js',
+  'js/ui/componentes.js',
+  'js/ui/comandos.js',
+  'js/ui/dialogo.js',
+  'js/ui/vistas.js',
   'manifest.webmanifest',
-  'icons/favicon.svg',
+  'icons/favicon-64.png',
   'icons/apple-touch-icon.png',
   'icons/icon-192.png',
   'icons/icon-512.png'

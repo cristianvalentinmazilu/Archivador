@@ -2,56 +2,79 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Archivador</title>
-  <meta name="description" content="Archivador: tus documentos de Drive ordenados por módulo y proyecto">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Arch</title>
+  <meta name="description" content="Arch: el centro de tus documentos de Drive, ordenados por módulo y proyecto">
 
   <!-- PWA -->
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#E9EDF2" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#11171E" media="(prefers-color-scheme: dark)">
-  <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#F4F5FB" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#10121C" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="icons/favicon-64.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <meta name="apple-mobile-web-app-title" content="Archivador">
+  <meta name="apple-mobile-web-app-title" content="Arch">
 
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@500;600&family=Instrument+Sans:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <main class="pagina">
-    <header class="cabecera">
-      <div>
-        <h1>Archivador</h1>
+  <div class="app">
+    <aside class="lateral">
+      <a class="logo" href="#/inicio"><img src="icons/icon-192.png" alt="" width="32" height="32"><span>Arch</span></a>
+      <nav class="menu" id="menu" aria-label="Secciones">
+        <a href="#/inicio" data-vista="inicio" data-icono="inicio"><span>Inicio</span></a>
+        <a href="#/modulos" data-vista="modulos" data-icono="modulos"><span>Módulos</span></a>
+        <a href="#/proyectos" data-vista="proyectos" data-icono="proyectos"><span>Proyectos</span></a>
+        <a href="#/bandeja" data-vista="bandeja" data-icono="bandeja"><span>Bandeja</span><span class="globo" data-bandeja></span></a>
+        <a href="#/ajustes" data-vista="ajustes" data-icono="ajustes"><span>Ajustes</span></a>
+      </nav>
+    </aside>
+
+    <main class="principal">
+      <header class="barra">
+        <a class="logo logo-movil" href="#/inicio"><img src="icons/icon-192.png" alt="" width="28" height="28"><span>Arch</span></a>
+        <div class="barra-busqueda">
+          <input id="buscador" type="search" placeholder="Buscar por nombre, sigla o contenido" aria-label="Buscar documentos" autocomplete="off">
+          <button type="button" id="boton-comandos" class="boton boton-teclas" title="Ir a… (⌘K)"><kbd>⌘K</kbd></button>
+        </div>
+        <button type="button" id="boton-actualizar" class="boton boton-icono" title="Actualizar desde Drive" aria-label="Actualizar desde Drive">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 8a7.5 7.5 0 1 0 1 5"/><path d="M19.5 3.5V8H15"/></svg>
+        </button>
+      </header>
+
+      <div class="titular">
+        <h1 id="titulo">Inicio</h1>
         <p id="estado" aria-live="polite">Preparando…</p>
       </div>
-      <div class="acciones">
-        <button type="button" id="boton-actualizar" class="boton" hidden>Actualizar</button>
-        <button type="button" id="boton-salir" class="boton" hidden>Salir</button>
+
+      <div id="aviso" class="aviso" role="status" hidden>
+        <span id="aviso-texto"></span>
+        <button type="button" id="aviso-boton" class="boton" hidden></button>
       </div>
-    </header>
 
-    <div id="aviso" class="aviso" role="status" hidden>
-      <span id="aviso-texto"></span>
-      <button type="button" id="aviso-boton" class="boton" hidden></button>
-    </div>
+      <section id="entrada" class="entrada" hidden>
+        <img src="icons/icon-192.png" alt="" width="56" height="56">
+        <h2>Entra con tu cuenta de Google</h2>
+        <p>Arch lee tus documentos de Drive para ordenarlos aquí. Solo renombra, mueve o fija algo cuando tú lo pides, y nunca borra nada.</p>
+        <button type="button" id="boton-entrar" class="boton boton-principal">Entrar con Google</button>
+      </section>
 
-    <section id="entrada" class="entrada" hidden>
-      <h2>Entra con tu cuenta de Google</h2>
-      <p>La app lee tus documentos de Drive para ordenarlos aquí. Solo renombra o mueve algo cuando tú lo confirmas, y nunca borra nada.</p>
-      <button type="button" id="boton-entrar" class="boton boton-principal">Entrar con Google</button>
-    </section>
-
-    <div id="contenido" hidden>
-      <div class="herramientas">
-        <input id="buscador" type="search" placeholder="Buscar por nombre o sigla" aria-label="Buscar documentos">
-        <div class="filtros" id="filtros"></div>
+      <div id="contenido" hidden>
+        <div class="filtros" id="filtros" aria-label="Tipos de documento"></div>
+        <div id="vista" class="vista"></div>
       </div>
-      <section class="zona"><h2>Módulos</h2><div class="rejilla" id="zona-daw"></div></section>
-      <section class="zona"><h2>Proyectos</h2><div class="rejilla" id="zona-proy"></div></section>
-      <section class="zona" id="zona-otros-caja" hidden><h2>Fuera de DAW y Proyectos</h2><div class="rejilla" id="zona-otros"></div></section>
-      <p class="leyenda">D Google Docs · W Word · P PDF · Los README y demás .md no salen aquí.</p>
-    </div>
-  </main>
+
+      <footer class="pie">
+        <p>© 2026 Arch</p>
+        <p class="creditos">Web hecha por
+          <a href="https://www.instagram.com/_criis_.08/" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".9" fill="currentColor" stroke="none"/></svg>Cristian Mazilu</a>
+        </p>
+      </footer>
+    </main>
+
+    <nav class="menu menu-movil" id="menu-movil" aria-label="Secciones"></nav>
+  </div>
 
   <dialog id="dialogo">
     <form id="dialogo-form" method="dialog">
@@ -61,7 +84,7 @@
         <input id="campo-nombre" autocomplete="off" required>
         <span id="campo-extension"></span>
       </div>
-      <label for="campo-carpeta">Módulo o proyecto</label>
+      <label for="campo-carpeta">Mover a</label>
       <select id="campo-carpeta"></select>
       <p id="dialogo-resumen" class="dialogo-resumen" aria-live="polite"></p>
       <p id="dialogo-error" class="dialogo-error" role="alert" hidden></p>
@@ -72,9 +95,11 @@
     </form>
   </dialog>
 
-  <script src="config.js"></script>
-  <script src="clasificar.js"></script>
-  <script src="drive.js"></script>
-  <script src="app.js"></script>
+  <dialog id="comandos" class="comandos" aria-label="Ir a">
+    <input id="comandos-campo" type="text" placeholder="Ir a un documento, módulo o vista…" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="comandos-lista">
+    <ul id="comandos-lista" role="listbox"></ul>
+  </dialog>
+
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>

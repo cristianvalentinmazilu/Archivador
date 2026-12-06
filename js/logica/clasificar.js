@@ -7,8 +7,8 @@ export const MIME_ATAJO = 'application/vnd.google-apps.shortcut';
 
 export const TIPOS = {
   'application/vnd.google-apps.document': 'doc',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'word',
-  'application/msword': 'word',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'doc',
+  'application/msword': 'doc',
   'application/pdf': 'pdf',
   'application/vnd.google-apps.spreadsheet': 'hoja',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'hoja',
@@ -25,13 +25,23 @@ export const TIPOS = {
 };
 
 export const INFO_TIPOS = {
-  doc: { letra: 'D', etiqueta: 'Google Docs' },
-  word: { letra: 'W', etiqueta: 'Word' },
+  doc: { letra: 'D', etiqueta: 'Documentos' },
   pdf: { letra: 'P', etiqueta: 'PDF' },
   hoja: { letra: 'H', etiqueta: 'Hojas de cálculo' },
   diapo: { letra: 'S', etiqueta: 'Presentaciones' },
   imagen: { letra: 'I', etiqueta: 'Imágenes' }
 };
+
+// Google Docs y Word van en el mismo filtro, pero en la lista se distinguen por la letra
+const MIMES_WORD = new Set([
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/msword'
+]);
+
+export function letraDe(archivo, tipo) {
+  const mime = archivo.mimeType === MIME_ATAJO ? archivo.shortcutDetails && archivo.shortcutDetails.targetMimeType : archivo.mimeType;
+  return MIMES_WORD.has(mime) ? 'W' : INFO_TIPOS[tipo].letra;
+}
 
 // Tipos que pueden ser papeles o fotos personales: fuera de DAW y Proyectos no se enseñan
 const PRIVADOS_FUERA = new Set(['pdf', 'imagen']);
@@ -88,6 +98,7 @@ export function clasificar(archivo, carpetas) {
     id: archivo.id,
     nombre: archivo.name,
     tipo,
+    letra: letraDe(archivo, tipo),
     fecha: archivo.modifiedTime,
     enlace: archivo.webViewLink,
     padres: archivo.parents || [],

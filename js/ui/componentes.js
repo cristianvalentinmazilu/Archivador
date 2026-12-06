@@ -64,7 +64,7 @@ export function filaDocumento(doc, ctx, { mezcla = false, conRuta = false } = {}
   if (doc.atajo) detalle.push('acceso directo');
 
   const enlace = el('a', { class: 'documento', href: doc.enlace, target: '_blank', rel: 'noopener', title: doc.nombre },
-    el('span', { class: 'tipo', title: INFO_TIPOS[doc.tipo].etiqueta, texto: INFO_TIPOS[doc.tipo].letra }),
+    el('span', { class: 'tipo', title: INFO_TIPOS[doc.tipo].etiqueta, texto: doc.letra }),
     el('span', { class: 'nombre' },
       mezcla && doc.zona !== 'otros' && doc.grupo !== 'General' ? el('span', { class: 'sigla', texto: grupo.sigla }) : null,
       nombreLimpio(doc.nombre, siglas(ctx.config)),
@@ -121,7 +121,7 @@ export function tarjetaGrupo(grupo, ctx, { limite = 6, vacio = 'Nada con estos f
 export function losaDocumento(doc, ctx) {
   return el('li', { class: 'losa' },
     el('a', { href: doc.enlace, target: '_blank', rel: 'noopener', title: doc.nombre },
-      el('span', { class: 'losa-tipo', texto: INFO_TIPOS[doc.tipo].letra }),
+      el('span', { class: 'losa-tipo', texto: doc.letra }),
       el('span', { class: 'losa-nombre', texto: nombreLimpio(doc.nombre, siglas(ctx.config)) }),
       el('span', { class: 'fecha', texto: formatoFecha(doc.fecha) })
     ),

@@ -25,7 +25,7 @@ const estado = {
   todos: [],
   cuenta: leerLocal('cuenta', ''),
   cargando: false,
-  filtros: { doc: true, word: true, pdf: true, hoja: true, diapo: true, imagen: false, material: false, ...leerLocal('filtros', {}) },
+  filtros: { doc: true, pdf: true, hoja: true, diapo: true, imagen: false, material: false, ...leerLocal('filtros', {}) },
   modo: leerLocal('modo', 'lista'),
   contenido: { texto: '', ids: new Set(), cargando: false, error: '', disponible: false }
 };

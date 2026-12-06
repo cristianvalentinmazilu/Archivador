@@ -39,6 +39,9 @@ let d = c.clasificar(archivo('DEP - Meu - Lab.docx', WORD, 'lab'), carpetas);
 assert.strictEqual(d.zona, 'daw');
 assert.strictEqual(d.grupo, 'Desplegament d’aplicacions web');
 assert.strictEqual(d.subcarpeta, 'Laboratori 1', 'se guarda la subcarpeta');
+assert.strictEqual(d.tipo, 'doc', 'Word va en el mismo filtro que Google Docs');
+assert.strictEqual(d.letra, 'W', 'pero se distingue por la letra');
+assert.strictEqual(c.clasificar(archivo('Doc', DOC, 'lab'), carpetas).letra, 'D');
 assert.strictEqual(cfg.buscarGrupo(config, d.grupo).sigla, 'DEP', 'el apóstrofo curvo no debe impedir encontrar la sigla');
 assert.strictEqual(d.editable, true);
 
@@ -134,7 +137,7 @@ assert.strictEqual(gruposDaw.find(g => g.sigla === 'NT').docs.length, 3);
 const subs = v.porSubcarpeta(gruposDaw.find(g => g.sigla === 'NT').docs);
 assert.deepStrictEqual(subs.map(s => s.nombre), ['', 'PT1-L2'], 'lo suelto del módulo va primero');
 
-const filtros = { doc: true, word: true, pdf: true, hoja: true, diapo: true, imagen: false, material: false };
+const filtros = { doc: true, pdf: true, hoja: true, diapo: true, imagen: false, material: false };
 assert.strictEqual(docs.filter(x => v.pasaFiltros(x, filtros)).length, 5, 'el material se oculta por defecto');
 
 assert.deepStrictEqual(v.buscarPorNombre(docs, 'robotica', config).map(x => x.nombre), ['Robot'], 'busca sin acentos y por grupo');

@@ -10,11 +10,13 @@ export class Sincronizador {
     this.archivos = new Map();
     this.token = '';
     this.hora = 0;
+    this.raiz = '';
     if (copia && Array.isArray(copia.carpetas) && Array.isArray(copia.archivos)) {
       copia.carpetas.forEach(c => this.carpetas.set(c.id, c));
       copia.archivos.forEach(a => this.archivos.set(a.id, a));
       this.token = copia.token || '';
       this.hora = copia.hora || 0;
+      this.raiz = copia.raiz || '';
     }
   }
 
@@ -23,12 +25,12 @@ export class Sincronizador {
   }
 
   copia() {
-    return { carpetas: [...this.carpetas.values()], archivos: [...this.archivos.values()], token: this.token, hora: this.hora };
+    return { carpetas: [...this.carpetas.values()], archivos: [...this.archivos.values()], token: this.token, hora: this.hora, raiz: this.raiz };
   }
 
   // Devuelve «completa» o «cambios» según lo que haya hecho
   async actualizar() {
-    if (this.token && !this.vacio) {
+    if (this.token && this.raiz && !this.vacio) {
       try {
         await this.aplicarCambios();
         return 'cambios';
@@ -44,7 +46,8 @@ export class Sincronizador {
   async leerTodo() {
     // El punto de partida se pide antes de leer, para no perder cambios hechos mientras tanto
     const token = await this.drive.leerTokenCambios();
-    const [carpetas, archivos] = await Promise.all([this.drive.leerCarpetas(), this.drive.leerArchivos()]);
+    const [carpetas, archivos, raiz] = await Promise.all([this.drive.leerCarpetas(), this.drive.leerArchivos(), this.drive.leerRaiz()]);
+    this.raiz = raiz;
     this.carpetas = new Map(carpetas.map(c => [c.id, c]));
     this.archivos = new Map(archivos.map(a => [a.id, a]));
     this.token = token;
@@ -66,7 +69,7 @@ export class Sincronizador {
       return;
     }
     if (file.mimeType === MIME_CARPETA) {
-      this.carpetas.set(file.id, { id: file.id, name: file.name, parents: file.parents, mimeType: file.mimeType });
+      this.carpetas.set(file.id, file);
     } else if (tipoDe(file)) {
       this.archivos.set(file.id, file);
     } else {
@@ -93,7 +96,7 @@ export class Sincronizador {
     });
   }
 
-  // Tras renombrar, mover o fijar desde la app
+  // Tras renombrar, mover o fijar desde la app (sirve para archivos y carpetas)
   ponerArchivo(file) {
     this.aplicar({ fileId: file.id, removed: false, file });
   }

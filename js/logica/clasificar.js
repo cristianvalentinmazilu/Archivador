@@ -1,11 +1,9 @@
-// Decide dónde va cada documento. No toca la página ni Drive, y por eso se puede probar solo.
-
-import { normalizar } from './config.js';
+// Prepara los archivos y carpetas de Drive para enseñarlos. No toca la página ni Drive, y por eso se puede probar solo.
 
 export const MIME_CARPETA = 'application/vnd.google-apps.folder';
 export const MIME_ATAJO = 'application/vnd.google-apps.shortcut';
 
-export const TIPOS = {
+const TIPOS = {
   'application/vnd.google-apps.document': 'doc',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'doc',
   'application/msword': 'doc',
@@ -24,53 +22,69 @@ export const TIPOS = {
   'image/svg+xml': 'imagen'
 };
 
+export const MIMES = Object.keys(TIPOS);
+
 export const INFO_TIPOS = {
-  doc: { letra: 'D', etiqueta: 'Documentos' },
-  pdf: { letra: 'P', etiqueta: 'PDF' },
-  hoja: { letra: 'H', etiqueta: 'Hojas de cálculo' },
-  diapo: { letra: 'S', etiqueta: 'Presentaciones' },
-  imagen: { letra: 'I', etiqueta: 'Imágenes' }
+  doc: { etiqueta: 'Documentos' },
+  pdf: { etiqueta: 'PDF' },
+  hoja: { etiqueta: 'Hojas de cálculo' },
+  diapo: { etiqueta: 'Presentaciones' },
+  imagen: { etiqueta: 'Imágenes' }
 };
 
-// Google Docs y Word van en el mismo filtro, pero en la lista se distinguen por la letra
-const MIMES_WORD = new Set([
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/msword'
-]);
+// Formato concreto, para el dibujo: un Word no se dibuja igual que un Google Docs
+const FORMATOS = {
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'word',
+  'application/msword': 'word',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'excel',
+  'application/vnd.ms-excel': 'excel',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'powerpoint',
+  'application/vnd.ms-powerpoint': 'powerpoint'
+};
 
-export function letraDe(archivo, tipo) {
-  const mime = archivo.mimeType === MIME_ATAJO ? archivo.shortcutDetails && archivo.shortcutDetails.targetMimeType : archivo.mimeType;
-  return MIMES_WORD.has(mime) ? 'W' : INFO_TIPOS[tipo].letra;
+function mimeReal(archivo) {
+  return archivo.mimeType === MIME_ATAJO ? archivo.shortcutDetails && archivo.shortcutDetails.targetMimeType : archivo.mimeType;
 }
-
-// Tipos que pueden ser papeles o fotos personales: fuera de DAW y Proyectos no se enseñan
-const PRIVADOS_FUERA = new Set(['pdf', 'imagen']);
 
 export function tipoDe(archivo) {
-  if (!archivo) return null;
-  if (archivo.mimeType === MIME_ATAJO) {
-    return TIPOS[archivo.shortcutDetails && archivo.shortcutDetails.targetMimeType] || null;
-  }
-  return TIPOS[archivo.mimeType] || null;
+  return (archivo && TIPOS[mimeReal(archivo)]) || null;
 }
 
-// Prepara las carpetas para consultarlas rápido y marca las que son repos de Git
-export function prepararCarpetas(carpetas) {
-  const porId = new Map(carpetas.map(c => [c.id, c]));
+export function formatoDe(archivo) {
+  return FORMATOS[mimeReal(archivo)] || tipoDe(archivo);
+}
+
+// Carpetas que no se enseñan: ocultas (.git, .claude…) y dependencias
+export function carpetaOculta(nombre) {
+  return nombre.startsWith('.') || nombre === 'node_modules';
+}
+
+// Prepara las carpetas para consultarlas rápido: por id, por padre, y cuáles son repos de Git
+export function prepararCarpetas(lista, raiz = '') {
+  const porId = new Map();
+  const hijas = new Map();
   const repos = new Set();
-  carpetas.forEach(c => {
+  lista.forEach(c => {
+    if (c.trashed) return;
+    porId.set(c.id, c);
     if (c.name === '.git' && c.parents && c.parents[0]) repos.add(c.parents[0]);
   });
-  return { porId, repos };
+  porId.forEach(c => {
+    const padre = c.parents && c.parents[0];
+    if (!padre) return;
+    if (!hijas.has(padre)) hijas.set(padre, []);
+    hijas.get(padre).push(c);
+  });
+  return { porId, hijas, repos, raiz };
 }
 
-// Ruta de carpetas de un archivo, de arriba abajo
-export function rutaDe(idPadre, porId) {
+// Ruta de carpetas de un elemento, de arriba abajo
+export function rutaDe(idPadre, carpetas) {
   const ruta = [];
   let id = idPadre;
   let vueltas = 0;
-  while (id && porId.has(id) && vueltas < 40) {
-    const carpeta = porId.get(id);
+  while (id && carpetas.porId.has(id) && vueltas < 60) {
+    const carpeta = carpetas.porId.get(id);
     ruta.unshift(carpeta);
     id = carpeta.parents && carpeta.parents[0];
     vueltas++;
@@ -78,81 +92,84 @@ export function rutaDe(idPadre, porId) {
   return ruta;
 }
 
-// Devuelve el documento ya clasificado, o null si no debe salir en la app
+// Una carpeta se enseña si ni ella ni ninguna de sus madres está oculta
+export function carpetaVisible(carpeta, carpetas) {
+  if (!carpeta || carpetaOculta(carpeta.name)) return false;
+  return !rutaDe(carpeta.parents && carpeta.parents[0], carpetas).some(c => carpetaOculta(c.name));
+}
+
+// Dónde empieza una ruta: en «Mi unidad», en un ordenador sincronizado o en algo compartido
+export function origenDe(ruta, idPadre, carpetas, esMio) {
+  if (!ruta.length) {
+    if (idPadre && idPadre === carpetas.raiz) return 'unidad';
+    return esMio && !idPadre ? 'unidad' : 'compartido';
+  }
+  const arriba = ruta[0];
+  const padreArriba = arriba.parents && arriba.parents[0];
+  if (padreArriba === carpetas.raiz) return 'unidad';
+  if (!padreArriba) return arriba.ownedByMe === false ? 'compartido' : 'ordenador';
+  return 'compartido';
+}
+
+// Devuelve el archivo listo para enseñar, o null si no debe salir
 export function clasificar(archivo, carpetas) {
   const tipo = tipoDe(archivo);
   if (!tipo || archivo.trashed) return null;
-
-  const ruta = rutaDe(archivo.parents && archivo.parents[0], carpetas.porId);
-  const nombres = ruta.map(c => normalizar(c.name));
-  const posDaw = nombres.indexOf('daw');
-  const posProy = nombres.indexOf('proyectos');
-
-  let zona = 'otros';
-  let raiz = -1;
-  if (posDaw >= 0 && (posProy < 0 || posDaw < posProy)) { zona = 'daw'; raiz = posDaw; }
-  else if (posProy >= 0) { zona = 'proy'; raiz = posProy; }
+  const padre = (archivo.parents && archivo.parents[0]) || '';
+  const ruta = rutaDe(padre, carpetas);
+  if (ruta.some(c => carpetaOculta(c.name))) return null;
 
   const atajo = archivo.mimeType === MIME_ATAJO;
-  const base = {
+  const esMio = archivo.ownedByMe === true;
+  const enRepo = ruta.some(c => carpetas.repos.has(c.id));
+  return {
     id: archivo.id,
     nombre: archivo.name,
     tipo,
-    letra: letraDe(archivo, tipo),
+    formato: formatoDe(archivo),
     fecha: archivo.modifiedTime,
     enlace: archivo.webViewLink,
+    padre,
     padres: archivo.parents || [],
-    esMio: archivo.ownedByMe === true,
+    ruta: ruta.map(c => ({ id: c.id, nombre: c.name })),
+    origen: origenDe(ruta, padre, carpetas, esMio),
+    esMio,
     puedeEditar: Boolean(archivo.capabilities && archivo.capabilities.canEdit),
     fijado: Boolean(archivo.properties && archivo.properties.arch_fijado === '1'),
-    atajo
-  };
-
-  if (zona === 'otros') {
-    if (PRIVADOS_FUERA.has(tipo)) return null;
-    return { ...base, zona, grupo: 'Otros', subcarpeta: '', material: false, enRepo: false, editable: base.esMio && !atajo };
-  }
-
-  const debajo = ruta.slice(raiz + 1);
-  if (debajo.some(c => c.name.startsWith('.') || c.name === 'node_modules')) return null;
-
-  const enRepo = ruta.some(c => carpetas.repos.has(c.id));
-  const material = /_alumne/i.test(archivo.name) || debajo.some(c => /^(client|enunciats?)$/i.test(c.name));
-
-  return {
-    ...base,
-    zona,
-    grupo: debajo.length ? debajo[0].name : 'General',
-    subcarpeta: debajo.length > 1 ? debajo[1].name : '',
-    material,
+    atajo,
     enRepo,
     // Lo de los repos no se toca: afectaría a Git y al trabajo en grupo
-    editable: base.esMio && !enRepo && !atajo
+    editable: esMio && !enRepo && !atajo
   };
 }
 
-// Carpetas a las que se puede mover un documento: las de primer nivel, sin ocultas ni repos
+// La carpeta, lista para enseñar
+export function datosCarpeta(carpeta, carpetas) {
+  const padre = (carpeta.parents && carpeta.parents[0]) || '';
+  const ruta = rutaDe(padre, carpetas);
+  return {
+    id: carpeta.id,
+    nombre: carpeta.name,
+    padre,
+    ruta: ruta.map(c => ({ id: c.id, nombre: c.name })),
+    origen: origenDe(ruta, padre, carpetas, carpeta.ownedByMe !== false),
+    puedeEditar: Boolean(carpeta.capabilities && carpeta.capabilities.canEdit),
+    fijado: Boolean(carpeta.properties && carpeta.properties.arch_fijado === '1'),
+    enRepo: carpetas.repos.has(carpeta.id) || ruta.some(c => carpetas.repos.has(c.id))
+  };
+}
+
+// Carpetas a las que se puede mover un documento: todas las visibles, menos las de repos
 export function destinos(carpetas) {
   const lista = [];
   carpetas.porId.forEach(c => {
-    const padre = c.parents && carpetas.porId.get(c.parents[0]);
-    if (!padre || c.trashed) return;
-    const zona = normalizar(padre.name);
-    if (zona !== 'daw' && zona !== 'proyectos') return;
-    if (c.name.startsWith('.') || carpetas.repos.has(c.id)) return;
-    lista.push({ id: c.id, nombre: c.name, zona: zona === 'daw' ? 'daw' : 'proy' });
+    if (!carpetaVisible(c, carpetas)) return;
+    const datos = datosCarpeta(c, carpetas);
+    if (datos.enRepo || datos.origen === 'compartido') return;
+    lista.push({ id: c.id, nombre: c.name, camino: [...datos.ruta.map(r => r.nombre), c.name].join(' / ') });
   });
-  return lista.sort((a, b) => a.zona.localeCompare(b.zona) || a.nombre.localeCompare(b.nombre, 'es'));
-}
-
-// Las carpetas DAW y Proyectos en sí, para poder sacar algo de la Bandeja a la raíz
-export function raices(carpetas) {
-  const lista = [];
-  carpetas.porId.forEach(c => {
-    const nombre = normalizar(c.name);
-    if (!c.trashed && (nombre === 'daw' || nombre === 'proyectos')) lista.push({ id: c.id, nombre: c.name });
-  });
-  return lista;
+  if (carpetas.raiz) lista.push({ id: carpetas.raiz, nombre: 'Mi unidad', camino: 'Mi unidad' });
+  return lista.sort((a, b) => a.camino.localeCompare(b.camino, 'es', { numeric: true }));
 }
 
 const EXTENSIONES = /^(.*)(\.(?:docx?|pdf|xlsx?|pptx?|png|jpe?g|webp|gif|heic|svg))$/i;
@@ -162,25 +179,9 @@ export function separarExtension(nombre) {
   return m ? { base: m[1], extension: m[2] } : { base: String(nombre), extension: '' };
 }
 
-function escaparRegex(texto) {
-  return texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-// Nombre para enseñar en la lista: sin sigla, sin «Meu - » y sin extensión
-export function nombreLimpio(nombre, listaSiglas = []) {
-  let base = separarExtension(nombre).base;
-  if (listaSiglas.length) {
-    const patron = new RegExp('^(' + listaSiglas.map(escaparRegex).join('|') + ') - ');
-    base = base.replace(patron, '');
-  }
-  return base.replace(/^Meu - /, '') || base;
-}
-
-// Nombre propuesto al editar: pone la sigla del grupo si aún no la tiene
-export function nombreConSigla(nombre, sigla) {
-  const { base } = separarExtension(nombre);
-  if (!sigla || /^[A-Z0-9]{1,5} - /.test(base)) return base;
-  return sigla + ' - ' + base;
+// Nombre para enseñar en la lista: sin la extensión
+export function nombreLimpio(nombre) {
+  return separarExtension(nombre).base || String(nombre);
 }
 
 export function nombreValido(base) {

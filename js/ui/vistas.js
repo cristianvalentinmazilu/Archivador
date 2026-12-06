@@ -1,93 +1,118 @@
 // Cada vista devuelve { titulo, nodos }. Reciben el contexto con los datos ya filtrados.
 
-import { el, icono, listaDocumentos, tarjetaGrupo, losaDocumento, seccion, vacio, colorVar } from './componentes.js';
-import { recientes, fijados, bandeja, gruposDeZona, porSubcarpeta, buscarPorNombre } from '../logica/vistas.js';
-import { PALETA, normalizar, siglaAutomatica, siglaValida, buscarGrupo } from '../logica/config.js';
+import { el, icono, iconoCarpeta, listaDocumentos, mosaicoDocumentos, rejillaCarpetas, seccion, vacio, colorVar } from './componentes.js';
+import { recientes, fijados, contenidoCarpeta, raizCarpetas, buscarPorNombre, buscarCarpetas } from '../logica/vistas.js';
+import { datosCarpeta } from '../logica/clasificar.js';
+import { PALETA, colorCarpeta } from '../logica/config.js';
 
-const NOMBRE_ZONA = { daw: 'Módulos', proy: 'Proyectos' };
+function documentos(docs, ctx, opciones) {
+  return ctx.modo === 'cuadricula' ? mosaicoDocumentos(docs, ctx) : listaDocumentos(docs, ctx, opciones);
+}
 
-function chipsGrupos(zona, ctx) {
-  return el('div', { class: 'chips' }, gruposDeZona(zona, ctx.documentos, ctx.config).map(g =>
-    el('a', { class: 'chip', href: '#/grupo/' + zona + '/' + encodeURIComponent(g.nombre), estilo: { '--c': colorVar(g.color) }, title: g.nombre },
-      el('span', { class: 'chip-sigla', texto: g.sigla }),
-      el('span', { class: 'chip-nombre', texto: g.nombre }),
-      el('span', { class: 'cuantos', texto: String(g.docs.length) })
-    )
-  ));
+function conmutador(ctx) {
+  return el('div', { class: 'conmutador', role: 'group', 'aria-label': 'Forma de ver los archivos' },
+    el('button', { type: 'button', class: 'accion', 'aria-pressed': String(ctx.modo === 'lista'), title: 'Lista', 'aria-label': 'Ver en lista', onclick: () => ctx.cambiarModo('lista') }, icono('lista')),
+    el('button', { type: 'button', class: 'accion', 'aria-pressed': String(ctx.modo === 'cuadricula'), title: 'Cuadrícula', 'aria-label': 'Ver en cuadrícula', onclick: () => ctx.cambiarModo('cuadricula') }, icono('cuadricula'))
+  );
 }
 
 export function vistaInicio(ctx) {
   const nodos = [];
-  const lista = fijados(ctx.documentos);
-  if (lista.length) nodos.push(seccion('Fijados', listaDocumentos(lista, ctx, { mezcla: true, conRuta: true })));
-
+  const carpetasFijadas = fijados(ctx.carpetasVisibles());
+  const docsFijados = fijados(ctx.documentos);
+  if (carpetasFijadas.length || docsFijados.length) {
+    nodos.push(seccion('Fijados',
+      carpetasFijadas.length ? rejillaCarpetas(carpetasFijadas.map(c => ({ ...c, elementos: ctx.contar(c.id) })), ctx) : null,
+      docsFijados.length ? listaDocumentos(docsFijados, ctx, { conRuta: true }) : null
+    ));
+  }
   const ultimos = recientes(ctx.documentos, ctx.ahora);
   nodos.push(seccion('Esta semana',
-    ultimos.length ? listaDocumentos(ultimos, ctx, { mezcla: true, conRuta: true }) : vacio('No has tocado nada en los últimos 7 días.')
-  ));
-
-  const sueltos = bandeja(ctx.todos).length;
-  if (sueltos) {
-    nodos.push(el('a', { class: 'pista', href: '#/bandeja' }, icono('bandeja'),
-      el('span', { texto: sueltos + (sueltos === 1 ? ' documento sin clasificar' : ' documentos sin clasificar') + ' en la Bandeja' }),
-      el('span', { class: 'flecha', texto: '→' })));
+    ultimos.length ? listaDocumentos(ultimos, ctx, { conRuta: true }) : vacio('No has tocado nada en los últimos 7 días.')));
+  nodos.push(el('a', { class: 'pista', href: '#/carpetas' }, icono('carpetas'), el('span', { texto: 'Ver todas tus carpetas' }), el('span', { class: 'flecha', texto: '→' })));
+  if (!carpetasFijadas.length && !docsFijados.length) {
+    nodos.push(el('p', { class: 'nota' }, 'Consejo: pulsa ', icono('pin', 'icono en-linea'), ' en una carpeta o un documento para tenerlo aquí a mano.'));
   }
-
-  nodos.push(seccion('Módulos', chipsGrupos('daw', ctx)));
-  nodos.push(seccion('Proyectos', chipsGrupos('proy', ctx)));
-  if (!lista.length) nodos.push(el('p', { class: 'nota' }, 'Consejo: pulsa ', icono('pin', 'icono en-linea'), ' en un documento para fijarlo aquí arriba.'));
   return { titulo: 'Inicio', nodos };
 }
 
-export function vistaZona(ctx, zona) {
-  const grupos = gruposDeZona(zona, ctx.documentos, ctx.config);
-  return {
-    titulo: NOMBRE_ZONA[zona],
-    nodos: [el('div', { class: 'rejilla' }, grupos.map(g => tarjetaGrupo(g, ctx, { vacio: ctx.cargando && !ctx.todos.length ? 'Cargando…' : 'Nada con estos filtros.' })))]
+export function vistaCarpetas(ctx) {
+  const raiz = raizCarpetas(ctx.documentos, ctx.porPadre, ctx.carpetas);
+  const nodos = [];
+  const bloque = (titulo, { carpetas, docs }) => {
+    if (!carpetas.length && !docs.length) return;
+    nodos.push(seccion(titulo,
+      carpetas.length ? rejillaCarpetas(carpetas, ctx) : null,
+      docs.length ? documentos(docs, ctx) : null));
   };
+  bloque('Mi unidad', raiz.unidad);
+  bloque('Ordenadores', { carpetas: raiz.ordenadores, docs: [] });
+  bloque('Compartido conmigo', raiz.compartido);
+  if (!nodos.length) nodos.push(vacio(ctx.cargando ? 'Cargando tus carpetas…' : 'No hay nada que enseñar todavía.'));
+  return { titulo: 'Carpetas', nodos: [el('div', { class: 'barra-vista' }, conmutador(ctx)), ...nodos] };
 }
 
-export function vistaGrupo(ctx, zona, nombre) {
-  const grupo = gruposDeZona(zona, ctx.documentos, ctx.config).find(g => normalizar(g.nombre) === normalizar(nombre));
-  if (!grupo) {
-    return { titulo: nombre, nodos: [vacio('No hay ningún módulo o proyecto con ese nombre, o no tiene nada con estos filtros.'), el('a', { href: '#/' + (zona === 'proy' ? 'proyectos' : 'modulos'), texto: '← Volver' })] };
+function selectorColor(carpeta, ctx) {
+  const actual = colorCarpeta(ctx.config, carpeta.id);
+  const opcion = (clave, nombre) => el('button', {
+    type: 'button', class: 'muestra', title: nombre, 'aria-label': nombre, 'aria-pressed': String((actual || null) === clave),
+    estilo: { '--c': colorVar(clave) },
+    onclick: e => { e.target.closest('details').open = false; ctx.alColor(carpeta.id, clave); }
+  });
+  return el('details', { class: 'selector-color' },
+    el('summary', { class: 'accion', title: 'Color de la carpeta', 'aria-label': 'Color de la carpeta' }, icono('color')),
+    el('div', { class: 'paleta' },
+      opcion(null, 'Sin color'),
+      Object.entries(PALETA).map(([clave, nombre]) => opcion(clave, nombre))
+    )
+  );
+}
+
+function migas(carpeta, ctx) {
+  const partes = [el('a', { href: '#/carpetas', texto: carpeta.origen === 'compartido' && !carpeta.ruta.length ? 'Compartido conmigo' : 'Carpetas' })];
+  carpeta.ruta.forEach(r => partes.push(el('span', { class: 'separador', texto: '›' }), el('a', { href: '#/carpeta/' + encodeURIComponent(r.id), texto: r.nombre })));
+  return el('nav', { class: 'migas', 'aria-label': 'Ruta' }, partes);
+}
+
+export function vistaCarpeta(ctx, id) {
+  const cruda = ctx.carpetas.porId.get(id);
+  if (!cruda) {
+    return { titulo: 'Carpeta', nodos: [vacio(ctx.cargando ? 'Cargando…' : 'Esta carpeta ya no existe o no se puede ver.'), el('a', { class: 'volver', href: '#/carpetas', texto: '← Carpetas' })] };
   }
-  const cabecera = el('div', { class: 'cabecera-grupo', estilo: { '--c': colorVar(grupo.color) } },
-    el('a', { class: 'volver', href: '#/' + (zona === 'proy' ? 'proyectos' : 'modulos'), texto: '← ' + NOMBRE_ZONA[zona] }),
-    el('div', { class: 'cabecera-grupo-fila' },
-      el('span', { class: 'pestana grande', texto: grupo.sigla }),
-      el('span', { class: 'cuantos', texto: grupo.docs.length + (grupo.docs.length === 1 ? ' documento' : ' documentos') }),
-      el('div', { class: 'conmutador', role: 'group', 'aria-label': 'Forma de ver' },
-        el('button', { type: 'button', class: 'accion', 'aria-pressed': String(ctx.modo === 'lista'), title: 'Lista', 'aria-label': 'Ver en lista', onclick: () => ctx.cambiarModo('lista') }, icono('lista')),
-        el('button', { type: 'button', class: 'accion', 'aria-pressed': String(ctx.modo === 'cuadricula'), title: 'Cuadrícula', 'aria-label': 'Ver en cuadrícula', onclick: () => ctx.cambiarModo('cuadricula') }, icono('cuadricula'))
+  const carpeta = datosCarpeta(cruda, ctx.carpetas);
+  const dentro = contenidoCarpeta(id, ctx.porPadre, ctx.carpetas);
+  const total = dentro.carpetas.length + dentro.docs.length;
+  const cabecera = el('div', { class: 'cabecera-carpeta', estilo: { '--c': colorVar(colorCarpeta(ctx.config, id)) } },
+    migas(carpeta, ctx),
+    el('div', { class: 'cabecera-carpeta-fila' },
+      iconoCarpeta('carpeta-icono grande'),
+      el('div', { class: 'carpeta-texto' },
+        el('h1', { class: 'titulo-carpeta', texto: carpeta.nombre }),
+        el('span', { class: 'cuantos', texto: total === 0 ? 'Vacía' : total + (total === 1 ? ' elemento' : ' elementos') })
+      ),
+      el('div', { class: 'herramientas-carpeta' },
+        carpeta.puedeEditar ? el('button', {
+          type: 'button', class: 'accion fijar', 'aria-pressed': String(carpeta.fijado), title: carpeta.fijado ? 'Quitar de fijados' : 'Fijar en Inicio',
+          'aria-label': carpeta.fijado ? 'Quitar de fijados' : 'Fijar en Inicio', onclick: () => ctx.alFijar(carpeta)
+        }, icono('pin')) : null,
+        selectorColor(carpeta, ctx),
+        conmutador(ctx)
       )
     )
   );
-  const partes = porSubcarpeta(grupo.docs).map(sub =>
-    el('section', { class: 'subcarpeta', estilo: { '--c': colorVar(grupo.color) } },
-      el('h3', {}, sub.nombre || 'Sueltos en ' + grupo.nombre, el('span', { class: 'cuantos', texto: String(sub.docs.length) })),
-      ctx.modo === 'cuadricula'
-        ? el('ul', { class: 'mosaico' }, sub.docs.map(d => losaDocumento(d, ctx)))
-        : listaDocumentos(sub.docs, ctx)
-    )
-  );
-  return { titulo: grupo.nombre, nodos: [cabecera, ...(partes.length ? partes : [vacio('Nada con estos filtros.')])] };
-}
-
-export function vistaBandeja(ctx) {
-  const todos = bandeja(ctx.documentos);
-  const sueltos = todos.filter(d => d.zona !== 'otros');
-  const fuera = todos.filter(d => d.zona === 'otros');
-  const nodos = [el('p', { class: 'nota', texto: 'Documentos que aún no están en ningún módulo ni proyecto. Pulsa «Editar» para moverlos a su sitio. Los PDF e imágenes de fuera no salen nunca, por si son papeles personales.' })];
-  if (sueltos.length) nodos.push(seccion('Sueltos en DAW o Proyectos', listaDocumentos(sueltos, ctx)));
-  if (fuera.length) nodos.push(seccion('Fuera de DAW y Proyectos', listaDocumentos(fuera, ctx)));
-  if (!todos.length) nodos.push(vacio('Todo en su sitio. 🎉'));
-  return { titulo: 'Bandeja', nodos };
+  const nodos = [cabecera];
+  if (dentro.carpetas.length) nodos.push(seccion('Carpetas', rejillaCarpetas(dentro.carpetas, ctx)));
+  if (dentro.docs.length) nodos.push(seccion('Archivos', documentos(dentro.docs, ctx)));
+  if (!total) nodos.push(vacio('Esta carpeta está vacía, o lo que tiene no pasa los filtros.'));
+  return { titulo: carpeta.nombre, nodos };
 }
 
 export function vistaBuscar(ctx, texto) {
-  const porNombre = buscarPorNombre(ctx.documentos, texto, ctx.config);
-  const nodos = [seccion('Por nombre', porNombre.length ? listaDocumentos(porNombre.slice(0, 100), ctx, { mezcla: true, conRuta: true }) : vacio('Ningún nombre coincide.'))];
+  const nodos = [];
+  const carpetas = buscarCarpetas(ctx.carpetas, texto, ctx.porPadre);
+  if (carpetas.length) nodos.push(seccion('Carpetas', rejillaCarpetas(carpetas.slice(0, 24), ctx, { conRuta: true })));
+  const porNombre = buscarPorNombre(ctx.documentos, texto);
+  nodos.push(seccion('Archivos', porNombre.length ? listaDocumentos(porNombre.slice(0, 100), ctx, { conRuta: true }) : vacio('Ningún nombre coincide.')));
 
   const c = ctx.contenido;
   let dentro;
@@ -98,70 +123,16 @@ export function vistaBuscar(ctx, texto) {
   else {
     const vistos = new Set(porNombre.map(d => d.id));
     const extra = ctx.documentos.filter(d => c.ids.has(d.id) && !vistos.has(d.id));
-    dentro = extra.length ? listaDocumentos(extra, ctx, { mezcla: true, conRuta: true }) : vacio('Nada más dentro del contenido.');
+    dentro = extra.length ? listaDocumentos(extra, ctx, { conRuta: true }) : vacio('Nada más dentro del contenido.');
   }
   nodos.push(seccion('Dentro del contenido', dentro));
   return { titulo: 'Buscar «' + texto + '»', nodos };
 }
 
 export function vistaAjustes(ctx) {
-  // Filas: las carpetas reales de DAW y Proyectos, más los grupos de la config que ya no tengan carpeta
-  const filas = [];
-  const vistos = new Set();
-  ctx.destinos.forEach(d => {
-    const conocido = buscarGrupo(ctx.config, d.nombre);
-    vistos.add(normalizar(d.nombre));
-    filas.push({ zona: d.zona, nombre: d.nombre, sigla: conocido ? conocido.sigla : siglaAutomatica(d.nombre), color: conocido ? conocido.color : 'gris', nuevo: !conocido });
-  });
-  ctx.config.grupos.forEach(g => {
-    if (!vistos.has(normalizar(g.nombre))) filas.push({ ...g, sinCarpeta: true });
-  });
-  filas.sort((a, b) => a.zona.localeCompare(b.zona) || a.nombre.localeCompare(b.nombre, 'es'));
-
-  const cuerpo = el('tbody', {}, filas.map(f => {
-    const muestra = el('span', { class: 'muestra', estilo: { '--c': colorVar(f.color) } });
-    const color = el('select', { 'aria-label': 'Color de ' + f.nombre, 'data-campo': 'color', onchange: e => muestra.style.setProperty('--c', colorVar(e.target.value)) },
-      Object.entries(PALETA).map(([clave, nombre]) => el('option', { value: clave, selected: clave === f.color, texto: nombre })));
-    return el('tr', { 'data-zona': f.zona, 'data-nombre': f.nombre },
-      el('td', { class: 'celda-zona', texto: f.zona === 'daw' ? 'Módulo' : 'Proyecto' }),
-      el('td', {}, f.nombre, f.nuevo ? el('span', { class: 'detalle', texto: 'nueva' }) : null, f.sinCarpeta ? el('span', { class: 'detalle', texto: 'sin carpeta' }) : null),
-      el('td', {}, el('input', { value: f.sigla, maxlength: '5', 'aria-label': 'Sigla de ' + f.nombre, 'data-campo': 'sigla', class: 'sigla-campo', autocomplete: 'off' })),
-      el('td', {}, el('span', { class: 'color-campo' }, muestra, color))
-    );
-  }));
-
-  const estadoGuardar = el('p', { class: 'nota', 'aria-live': 'polite', texto: ctx.idConfig ? 'Se guarda en «arch-config.json», en tu Drive.' : 'Aún no hay «arch-config.json» en tu Drive: se creará al guardar.' });
-  const tabla = el('table', { class: 'tabla-grupos' },
-    el('thead', {}, el('tr', {}, el('th', { texto: 'Tipo' }), el('th', { texto: 'Carpeta' }), el('th', { texto: 'Sigla' }), el('th', { texto: 'Color' }))),
-    cuerpo);
-
-  const guardar = el('button', {
-    type: 'button', class: 'boton boton-principal', texto: 'Guardar en Drive',
-    onclick: () => {
-      const grupos = [...cuerpo.querySelectorAll('tr')].map(tr => ({
-        zona: tr.dataset.zona,
-        nombre: tr.dataset.nombre,
-        sigla: tr.querySelector('[data-campo="sigla"]').value.trim().toUpperCase(),
-        color: tr.querySelector('[data-campo="color"]').value
-      }));
-      const mala = grupos.find(g => !siglaValida(g.sigla));
-      if (mala) {
-        estadoGuardar.textContent = 'La sigla de «' + mala.nombre + '» tiene que ser de 1 a 5 letras o números, sin espacios.';
-        return;
-      }
-      ctx.alGuardarConfig(grupos, estadoGuardar, guardar);
-    }
-  });
-
   return {
     titulo: 'Ajustes',
     nodos: [
-      seccion('Módulos y proyectos',
-        el('p', { class: 'nota', texto: 'Las carpetas de primer nivel dentro de DAW y Proyectos. La sigla es la que va delante de los nombres («DEP - Laboratori 1»).' }),
-        el('div', { class: 'tabla-caja' }, tabla),
-        el('div', { class: 'fila-botones' }, guardar),
-        estadoGuardar
-      ),
       seccion('Cuenta',
         el('p', { class: 'nota', texto: ctx.cuenta ? 'Conectado como ' + ctx.cuenta + '.' : 'Sin sesión.' }),
         el('div', { class: 'fila-botones' },
@@ -169,9 +140,13 @@ export function vistaAjustes(ctx) {
           ctx.cuenta ? el('button', { type: 'button', class: 'boton', texto: 'Salir', onclick: ctx.alSalir }) : null
         )
       ),
+      seccion('Personalizar',
+        el('p', { class: 'nota' }, 'El color de cada carpeta se cambia desde dentro de la carpeta, con el botón ', icono('color', 'icono en-linea'),
+          '. Se guarda en «arch-config.json», en tu Drive, para verlo igual en todos tus dispositivos.')
+      ),
       seccion('Atajos de teclado',
         el('ul', { class: 'atajos' },
-          el('li', {}, el('kbd', { texto: '⌘ K' }), ' o ', el('kbd', { texto: 'Ctrl K' }), ' — ir a cualquier documento, módulo o vista'),
+          el('li', {}, el('kbd', { texto: '⌘ K' }), ' o ', el('kbd', { texto: 'Ctrl K' }), ' — ir a cualquier carpeta o archivo'),
           el('li', {}, el('kbd', { texto: '/' }), ' — buscar')
         )
       )

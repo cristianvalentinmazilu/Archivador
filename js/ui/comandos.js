@@ -19,7 +19,7 @@ export function iniciarComandos(obtenerEntradas) {
     const todas = obtenerEntradas();
     resultados = (palabras.length
       ? todas.filter(e => { const t = plano(e.titulo + ' ' + (e.detalle || '')); return palabras.every(p => t.includes(p)); })
-      : todas.filter(e => e.tipo !== 'documento')
+      : todas.filter(e => e.tipo === 'vista' || e.tipo === 'acción')
     ).slice(0, MAXIMO);
     elegido = Math.min(elegido, Math.max(0, resultados.length - 1));
     lista.replaceChildren(...resultados.map((e, i) => el('li', {

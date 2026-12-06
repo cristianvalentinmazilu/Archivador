@@ -1,7 +1,7 @@
 // Service worker de Arch: guarda la página para que abra aunque no haya conexión.
 // Nunca guarda las respuestas de Google: solo los archivos de esta web.
 
-const CACHE = 'arch-v2';
+const CACHE = 'arch-v3';
 
 const ARCHIVOS = [
   './',

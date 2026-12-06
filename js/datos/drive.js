@@ -1,7 +1,7 @@
 // Todo lo que habla con Google: entrar en la cuenta y usar la API de Drive.
 
 import { CLIENT_ID } from '../../config.js';
-import { TIPOS, MIME_ATAJO, MIME_CARPETA } from '../logica/clasificar.js';
+import { MIMES, MIME_ATAJO, MIME_CARPETA } from '../logica/clasificar.js';
 import { leerLocal, guardarLocal, olvidarLocal } from './almacen.js';
 
 const API = 'https://www.googleapis.com/drive/v3';
@@ -10,7 +10,7 @@ const PERMISO = 'https://www.googleapis.com/auth/drive';
 const NOMBRE_CONFIG = 'arch-config.json';
 
 export const CAMPOS_ARCHIVO = 'id,name,mimeType,modifiedTime,webViewLink,parents,ownedByMe,trashed,properties,capabilities(canEdit),shortcutDetails(targetId,targetMimeType)';
-const CAMPOS_CARPETA = 'id,name,parents,mimeType,trashed';
+const CAMPOS_CARPETA = 'id,name,parents,mimeType,trashed,ownedByMe,properties,capabilities(canEdit)';
 
 // La sesión dura lo que dice Google (una hora). Se guarda para que la app instalada
 // no pida entrar cada vez que se abre dentro de esa hora.
@@ -122,8 +122,13 @@ export function leerCarpetas() {
 }
 
 export function leerArchivos() {
-  const tipos = [...Object.keys(TIPOS), MIME_ATAJO].map(t => "mimeType = '" + t + "'").join(' or ');
+  const tipos = [...MIMES, MIME_ATAJO].map(t => "mimeType = '" + t + "'").join(' or ');
   return listar('trashed = false and (' + tipos + ')', CAMPOS_ARCHIVO);
+}
+
+// Id de «Mi unidad», para saber qué carpetas están arriba del todo
+export function leerRaiz() {
+  return leer('/files/root?fields=id').then(d => d.id);
 }
 
 export function leerCuenta() {

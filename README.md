@@ -1,33 +1,32 @@
 # Arch
 
-App web instalable (PWA) que es el centro de tus documentos de Google Drive: los ordena por módulo y proyecto, con una capa propia por encima de las carpetas. Permite abrirlos, renombrarlos, moverlos y fijarlos. No borra nada y no edita lo que está dentro de un repo de Git.
+App web instalable (PWA): tu Google Drive, pero más personalizable. Sirve para cualquier cosa que guardes en Drive, no solo para clase. Permite navegar por las carpetas, abrir, renombrar, mover y fijar archivos y carpetas, y darle color a cada carpeta. No borra nada y no edita lo que está dentro de un repo de Git.
 
 ## Archivos
 
 | Archivo | Para qué sirve |
 |---|---|
-| `index.html` | Estructura: menú lateral (abajo en móvil), buscador, vistas, diálogos |
+| `index.html` | Estructura: menú lateral con Inicio, Carpetas y Ajustes (abajo en móvil), buscador, diálogos |
 | `styles.css` | Diseño con la paleta del logo, en modo claro y oscuro |
 | `config.js` | Identificador de la app en Google Cloud |
-| `js/app.js` | Arranque: estado, rutas (`#/inicio`, `#/modulos`…), sesión |
+| `js/app.js` | Arranque: estado, rutas (`#/inicio`, `#/carpetas`, `#/carpeta/<id>`, `#/ajustes`), sesión |
 | `js/datos/drive.js` | Entrar con Google y hablar con la API de Drive |
 | `js/datos/sincronizar.js` | Copia local de Drive; tras la primera carga solo pide los cambios |
 | `js/datos/almacen.js` | Guardado en el navegador (`arch-*`) |
-| `js/logica/clasificar.js` | Decide en qué módulo va cada documento y qué se puede editar |
-| `js/logica/config.js` | Módulos, siglas y colores (`arch-config.json`) |
-| `js/logica/vistas.js` | Qué sale en cada vista (recientes, Bandeja, búsqueda…) |
-| `js/ui/*` | Componentes, vistas, diálogo de edición y paleta `⌘K` |
+| `js/logica/clasificar.js` | Tipo y ruta de cada archivo, carpetas ocultas y qué se puede editar |
+| `js/logica/config.js` | Personalización: color de cada carpeta (`arch-config.json`) |
+| `js/logica/vistas.js` | Qué sale en cada vista (contenido de una carpeta, raíz, recientes, búsqueda) |
+| `js/ui/*` | Componentes (ilustraciones de archivo y carpeta), vistas, diálogo de edición y paleta `⌘K` |
 | `manifest.webmanifest` + `sw.js` | Hacen que se pueda instalar y que abra sin conexión |
 | `pruebas.js` | Pruebas de la lógica: `node pruebas.js` |
 
-## Cómo se ordenan los documentos
+## Cómo se ven las carpetas
 
-- Cada documento va al módulo o proyecto de la carpeta de primer nivel dentro de `DAW` o `Proyectos`. En la vista del módulo se reparten por subcarpeta.
-- Las carpetas nuevas salen solas con una sigla automática. La sigla y el color se cambian en **Ajustes**, que lo guarda en `arch-config.json` en tu Drive.
-- Lo que está suelto justo dentro de `DAW`/`Proyectos` o fuera de ellas va a la **Bandeja**.
-- «Fijar» se guarda en el propio archivo (`properties.arch_fijado`), así que se ve igual en todos los dispositivos.
-- Los enunciados (`_Alumne`, carpetas `client` o `enunciats`) se ocultan hasta activar su filtro. Las imágenes, también.
-- No salen los `.md`, el contenido de carpetas ocultas ni los PDF o imágenes de fuera de `DAW` y `Proyectos`.
+- **Carpetas** se abre como Drive: «Mi unidad», «Ordenadores» (lo sincronizado desde el Mac) y «Compartido conmigo». Para ver lo de dentro de una carpeta hay que entrar en ella; arriba sale la ruta para volver.
+- Cada carpeta puede tener su color (botón de paleta dentro de la carpeta). Se guarda en `arch-config.json`, en tu Drive.
+- «Fijar» (chincheta) lleva una carpeta o un archivo a Inicio. Se guarda en el propio elemento (`properties.arch_fijado`), así que se ve igual en todos los dispositivos.
+- Google Docs y Word van en el mismo filtro, «Documentos», pero cada uno con su dibujo.
+- No salen los `.md` ni lo que hay en carpetas ocultas (`.git`, `.claude`…) o en `node_modules`.
 
 ## Conectar con Google
 

@@ -1,11 +1,11 @@
-// Arranque de Arch: estado, rutas (#/inicio, #/modulos…), sincronización y sesión.
+// Arranque de Arch: estado, rutas (#/inicio, #/carpetas, #/carpeta/<id>…), sincronización y sesión.
 
 import * as drive from './datos/drive.js';
 import { leerLocal, guardarLocal, olvidarLocal, migrarDeArchivador } from './datos/almacen.js';
 import { Sincronizador } from './datos/sincronizar.js';
-import { prepararCarpetas, clasificar, destinos, INFO_TIPOS } from './logica/clasificar.js';
-import { crearConfig } from './logica/config.js';
-import { pasaFiltros, gruposDeZona } from './logica/vistas.js';
+import { prepararCarpetas, clasificar, datosCarpeta, carpetaVisible, INFO_TIPOS } from './logica/clasificar.js';
+import { crearConfig, conColor } from './logica/config.js';
+import { pasaFiltros, indexar, contarElementos } from './logica/vistas.js';
 import * as vistas from './ui/vistas.js';
 import { el, icono } from './ui/componentes.js';
 import { crearDialogoEdicion } from './ui/dialogo.js';
@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
 
 migrarDeArchivador();
 
-const FILTROS = [...Object.entries(INFO_TIPOS).map(([clave, info]) => [clave, info.etiqueta]), ['material', 'Enunciados y material']];
+const FILTROS = Object.entries(INFO_TIPOS).map(([clave, info]) => [clave, info.etiqueta]);
 const AVISO_SESION = 5 * 60 * 1000;
 
 const estado = {
@@ -25,7 +25,7 @@ const estado = {
   todos: [],
   cuenta: leerLocal('cuenta', ''),
   cargando: false,
-  filtros: { doc: true, pdf: true, hoja: true, diapo: true, imagen: false, material: false, ...leerLocal('filtros', {}) },
+  filtros: { doc: true, pdf: true, hoja: true, diapo: true, imagen: true, ...leerLocal('filtros', {}) },
   modo: leerLocal('modo', 'lista'),
   contenido: { texto: '', ids: new Set(), cargando: false, error: '', disponible: false }
 };
@@ -59,7 +59,7 @@ function explicarError(error) {
 // ---------- Datos ----------
 
 function reclasificar() {
-  estado.carpetas = prepararCarpetas([...sinc.carpetas.values()]);
+  estado.carpetas = prepararCarpetas([...sinc.carpetas.values()], sinc.raiz);
   estado.todos = [...sinc.archivos.values()].map(a => clasificar(a, estado.carpetas)).filter(Boolean);
 }
 
@@ -108,7 +108,7 @@ async function cargar({ todo = false } = {}) {
 // ---------- Acciones sobre documentos ----------
 
 const dialogo = crearDialogoEdicion({
-  obtener: () => ({ carpetas: estado.carpetas, config: estado.config }),
+  obtenerCarpetas: () => estado.carpetas,
   explicarError,
   guardar: async (doc, cambios) => {
     const nuevo = await conSesion(() => drive.guardarCambios(doc.id, { ...cambios, padres: doc.padres }));
@@ -124,8 +124,9 @@ function alEditar(doc) {
   if (!dialogo.abrir(doc)) avisar('Espera a que termine de cargar la lista para poder editar.');
 }
 
-function alFijar(doc) {
-  conSesion(() => drive.fijar(doc.id, !doc.fijado))
+// Sirve para documentos y para carpetas
+function alFijar(item) {
+  conSesion(() => drive.fijar(item.id, !item.fijado))
     .then(nuevo => {
       sinc.ponerArchivo(nuevo);
       reclasificar();
@@ -135,22 +136,22 @@ function alFijar(doc) {
     .catch(error => avisar(explicarError(error)));
 }
 
-function alGuardarConfig(grupos, salida, boton) {
-  const config = crearConfig({ grupos });
-  boton.disabled = true;
-  salida.textContent = 'Guardando…';
+// El color se ve al momento; si Drive falla, se deshace
+function alColor(id, color) {
+  const anterior = estado.config;
+  const config = conColor(anterior, id, color);
+  estado.config = config;
+  pintar();
   conSesion(() => drive.guardarConfig(estado.idConfig, config))
-    .then(id => {
-      estado.config = config;
-      estado.idConfig = id;
+    .then(nuevoId => {
+      estado.idConfig = nuevoId;
       guardarLocal('config', config);
-      guardarLocal('id-config', id);
-      pintar();
-      avisar('Ajustes guardados en «arch-config.json».');
+      guardarLocal('id-config', nuevoId);
     })
     .catch(error => {
-      salida.textContent = explicarError(error);
-      boton.disabled = false;
+      estado.config = anterior;
+      pintar();
+      avisar(explicarError(error));
     });
 }
 
@@ -197,25 +198,29 @@ function buscarDentro(texto) {
 function leerRuta() {
   const partes = location.hash.replace(/^#\/?/, '').split('/').map(p => { try { return decodeURIComponent(p); } catch (e) { return p; } });
   const vista = partes[0] || 'inicio';
-  if (vista === 'grupo' && partes[1] && partes[2]) return { vista, zona: partes[1] === 'proy' ? 'proy' : 'daw', nombre: partes.slice(2).join('/') };
-  return { vista: ['inicio', 'modulos', 'proyectos', 'bandeja', 'ajustes'].includes(vista) ? vista : 'inicio' };
+  if (vista === 'carpeta' && partes[1]) return { vista, id: partes[1] };
+  return { vista: ['inicio', 'carpetas', 'ajustes'].includes(vista) ? vista : 'inicio' };
 }
 
 function contexto() {
+  const documentos = estado.todos.filter(d => pasaFiltros(d, estado.filtros));
+  const porPadre = indexar(documentos);
   return {
     config: estado.config,
     todos: estado.todos,
-    documentos: estado.todos.filter(d => pasaFiltros(d, estado.filtros)),
+    documentos,
+    porPadre,
+    carpetas: estado.carpetas,
+    carpetasVisibles: () => [...estado.carpetas.porId.values()].filter(c => carpetaVisible(c, estado.carpetas)).map(c => datosCarpeta(c, estado.carpetas)),
+    contar: id => contarElementos(id, porPadre, estado.carpetas),
     ahora: Date.now(),
     cargando: estado.cargando,
     modo: estado.modo,
     contenido: estado.contenido,
     cuenta: estado.cuenta,
-    idConfig: estado.idConfig,
-    destinos: estado.carpetas ? destinos(estado.carpetas) : [],
     alEditar,
     alFijar,
-    alGuardarConfig,
+    alColor,
     alSalir: salir,
     alReleer: () => conSesion(() => cargar({ todo: true })).catch(e => avisar(explicarError(e))),
     cambiarModo: modo => { estado.modo = modo; guardarLocal('modo', modo); pintar(); }
@@ -226,7 +231,7 @@ function pintarEstado(texto) {
   if (texto) { $('estado').textContent = texto; return; }
   const total = estado.todos.length;
   const cuando = sinc.hora ? new Date(sinc.hora).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
-  $('estado').textContent = [total + (total === 1 ? ' documento' : ' documentos'), cuando && 'actualizado ' + cuando].filter(Boolean).join(' · ');
+  $('estado').textContent = [total + (total === 1 ? ' archivo' : ' archivos'), cuando && 'actualizado ' + cuando].filter(Boolean).join(' · ');
 }
 
 function pintarFiltros() {
@@ -246,27 +251,24 @@ function pintar() {
   const ctx = contexto();
   let resultado;
   if (texto) resultado = vistas.vistaBuscar(ctx, texto);
-  else if (ruta.vista === 'modulos') resultado = vistas.vistaZona(ctx, 'daw');
-  else if (ruta.vista === 'proyectos') resultado = vistas.vistaZona(ctx, 'proy');
-  else if (ruta.vista === 'grupo') resultado = vistas.vistaGrupo(ctx, ruta.zona, ruta.nombre);
-  else if (ruta.vista === 'bandeja') resultado = vistas.vistaBandeja(ctx);
+  else if (ruta.vista === 'carpetas') resultado = vistas.vistaCarpetas(ctx);
+  else if (ruta.vista === 'carpeta') resultado = vistas.vistaCarpeta(ctx, ruta.id);
   else if (ruta.vista === 'ajustes') resultado = vistas.vistaAjustes(ctx);
   else resultado = vistas.vistaInicio(ctx);
 
-  // En la vista de un grupo, la pestaña activa del menú es su zona
-  const activa = texto ? '' : ruta.vista === 'grupo' ? (ruta.zona === 'proy' ? 'proyectos' : 'modulos') : ruta.vista;
+  // Dentro de una carpeta, en el menú se marca «Carpetas»
+  const activa = texto ? '' : ruta.vista === 'carpeta' ? 'carpetas' : ruta.vista;
   document.querySelectorAll('[data-vista]').forEach(a => {
     if (a.dataset.vista === activa) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
 
   $('titulo').textContent = resultado.titulo;
+  $('titulo').hidden = ruta.vista === 'carpeta' && !texto;
   document.title = resultado.titulo === 'Inicio' ? 'Arch' : resultado.titulo + ' · Arch';
   $('filtros').hidden = ruta.vista === 'ajustes' && !texto;
   pintarFiltros();
   $('vista').replaceChildren(...resultado.nodos);
-  const sinClasificar = String(estado.todos.filter(d => d.zona === 'otros' || d.grupo === 'General').length || '');
-  document.querySelectorAll('[data-bandeja]').forEach(globo => { globo.textContent = sinClasificar; });
   if (!estado.cargando) pintarEstado();
 }
 
@@ -288,16 +290,17 @@ const comandos = iniciarComandos(() => {
   const ir = hash => () => { $('buscador').value = ''; location.hash = hash; pintar(); };
   const entradas = [
     { tipo: 'vista', titulo: 'Inicio', accion: ir('#/inicio') },
-    { tipo: 'vista', titulo: 'Módulos', accion: ir('#/modulos') },
-    { tipo: 'vista', titulo: 'Proyectos', accion: ir('#/proyectos') },
-    { tipo: 'vista', titulo: 'Bandeja', detalle: 'sin clasificar', accion: ir('#/bandeja') },
-    { tipo: 'vista', titulo: 'Ajustes', detalle: 'siglas y colores', accion: ir('#/ajustes') },
+    { tipo: 'vista', titulo: 'Carpetas', accion: ir('#/carpetas') },
+    { tipo: 'vista', titulo: 'Ajustes', accion: ir('#/ajustes') },
     { tipo: 'acción', titulo: 'Actualizar desde Drive', accion: () => $('boton-actualizar').click() }
   ];
-  ['daw', 'proy'].forEach(zona => gruposDeZona(zona, estado.todos, estado.config).forEach(g =>
-    entradas.push({ tipo: g.sigla, titulo: g.nombre, detalle: g.docs.length + ' docs', accion: ir('#/grupo/' + zona + '/' + encodeURIComponent(g.nombre)) })));
+  estado.carpetas.porId.forEach(c => {
+    if (!carpetaVisible(c, estado.carpetas)) return;
+    const datos = datosCarpeta(c, estado.carpetas);
+    entradas.push({ tipo: 'carpeta', titulo: c.name, detalle: datos.ruta.map(r => r.nombre).join(' › '), accion: ir('#/carpeta/' + encodeURIComponent(c.id)) });
+  });
   [...estado.todos].sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).forEach(d =>
-    entradas.push({ tipo: 'documento', titulo: d.nombre, detalle: [d.grupo, d.subcarpeta].filter(Boolean).join(' › '), accion: () => window.open(d.enlace, '_blank', 'noopener') }));
+    entradas.push({ tipo: 'archivo', titulo: d.nombre, detalle: d.ruta.map(r => r.nombre).join(' › '), accion: () => window.open(d.enlace, '_blank', 'noopener') }));
   return entradas;
 });
 

@@ -1,7 +1,7 @@
 {
   "name": "Arch",
   "short_name": "Arch",
-  "description": "El centro de tus documentos de Drive, ordenados por módulo y proyecto",
+  "description": "Tu Drive, pero más personalizable",
   "lang": "es",
   "start_url": "./#/inicio",
   "scope": "./",

@@ -1,14 +1,12 @@
 // Diálogo para renombrar y mover un documento. Una sola petición a Drive: o se hace todo, o nada.
 
 import { el } from './componentes.js';
-import { destinos, raices, separarExtension, nombreConSigla, nombreValido } from '../logica/clasificar.js';
-import { buscarGrupo, normalizar } from '../logica/config.js';
+import { destinos, separarExtension, nombreValido } from '../logica/clasificar.js';
 
 const $ = id => document.getElementById(id);
 
-export function crearDialogoEdicion({ obtener, guardar, explicarError }) {
+export function crearDialogoEdicion({ obtenerCarpetas, guardar, explicarError }) {
   let editando = null;
-  let opciones = [];
 
   function cambios() {
     const base = $('campo-nombre').value.trim();
@@ -25,34 +23,21 @@ export function crearDialogoEdicion({ obtener, guardar, explicarError }) {
     const { base, nombre, destino } = cambios();
     const partes = [];
     if (nombre) partes.push('Se renombrará a «' + nombre + '».');
-    if (destino) {
-      const opcion = $('campo-carpeta').selectedOptions[0];
-      partes.push('Se moverá a «' + opcion.textContent + '». También cambiará en tu Mac.');
-    }
+    if (destino) partes.push('Se moverá a «' + $('campo-carpeta').selectedOptions[0].textContent + '». Si esa carpeta está en tu Mac, también cambiará allí.');
     $('dialogo-resumen').textContent = partes.join(' ') || 'No hay cambios.';
     $('dialogo-guardar').disabled = !nombreValido(base) || (!nombre && !destino);
   }
 
   function abrir(doc) {
-    const { carpetas, config } = obtener();
+    const carpetas = obtenerCarpetas();
     if (!carpetas) return false;
     editando = doc;
-    const grupo = buscarGrupo(config, doc.grupo);
-    $('campo-nombre').value = nombreConSigla(doc.nombre, grupo && grupo.sigla);
+    $('campo-nombre').value = separarExtension(doc.nombre).base;
     $('campo-extension').textContent = separarExtension(doc.nombre).extension;
-
-    opciones = destinos(carpetas);
-    const actual = opciones.find(d => doc.padres.includes(d.id))
-      || opciones.find(d => normalizar(d.nombre) === normalizar(doc.grupo) && doc.subcarpeta === '');
-    const grupoOpciones = (etiqueta, lista) => lista.length
-      ? el('optgroup', { label: etiqueta }, lista.map(d => el('option', { value: d.id, texto: d.nombre })))
-      : null;
-    const sinCambio = el('option', { value: '', texto: actual ? actual.nombre : 'Dejarlo donde está' + (doc.subcarpeta ? ' (' + doc.subcarpeta + ')' : '') });
+    const donde = doc.ruta.length ? doc.ruta.map(r => r.nombre).join(' / ') : 'Mi unidad';
     $('campo-carpeta').replaceChildren(
-      sinCambio,
-      grupoOpciones('Módulos', opciones.filter(d => d.zona === 'daw' && d !== actual)),
-      grupoOpciones('Proyectos', opciones.filter(d => d.zona === 'proy' && d !== actual)),
-      grupoOpciones('Raíz', raices(carpetas).filter(r => !doc.padres.includes(r.id)))
+      el('option', { value: '', texto: 'Dejarlo en ' + donde }),
+      ...destinos(carpetas).filter(d => !doc.padres.includes(d.id)).map(d => el('option', { value: d.id, texto: d.camino }))
     );
     $('campo-carpeta').value = '';
     $('dialogo-error').hidden = true;

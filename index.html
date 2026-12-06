@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Arch</title>
-  <meta name="description" content="Arch: el centro de tus documentos de Drive, ordenados por módulo y proyecto">
+  <meta name="description" content="Arch: tu Drive, pero más personalizable">
 
   <!-- PWA -->
   <link rel="manifest" href="manifest.webmanifest">
@@ -23,10 +23,8 @@
       <a class="logo" href="#/inicio"><img src="icons/logo.png" alt="" width="32" height="32"><span>Arch</span></a>
       <nav class="menu" id="menu" aria-label="Secciones">
         <a href="#/inicio" data-vista="inicio" data-icono="inicio"><span>Inicio</span></a>
-        <a href="#/modulos" data-vista="modulos" data-icono="modulos"><span>Módulos</span></a>
-        <a href="#/proyectos" data-vista="proyectos" data-icono="proyectos"><span>Proyectos</span></a>
-        <a href="#/bandeja" data-vista="bandeja" data-icono="bandeja"><span>Bandeja</span><span class="globo" data-bandeja></span></a>
-        <a href="#/ajustes" data-vista="ajustes" data-icono="ajustes"><span>Ajustes</span></a>
+        <a href="#/carpetas" data-vista="carpetas" data-icono="carpetas"><span>Carpetas</span></a>
+        <a href="#/ajustes" data-vista="ajustes" data-icono="ajustes" class="menu-ajustes"><span>Ajustes</span></a>
       </nav>
     </aside>
 
@@ -34,7 +32,7 @@
       <header class="barra">
         <a class="logo logo-movil" href="#/inicio"><img src="icons/logo.png" alt="" width="28" height="28"><span>Arch</span></a>
         <div class="barra-busqueda">
-          <input id="buscador" type="search" placeholder="Buscar por nombre, sigla o contenido" aria-label="Buscar documentos" autocomplete="off">
+          <input id="buscador" type="search" placeholder="Buscar carpetas y archivos" aria-label="Buscar carpetas y archivos" autocomplete="off">
           <button type="button" id="boton-comandos" class="boton boton-teclas" title="Ir a… (⌘K)"><kbd>⌘K</kbd></button>
         </div>
         <button type="button" id="boton-actualizar" class="boton boton-icono" title="Actualizar desde Drive" aria-label="Actualizar desde Drive">
@@ -55,20 +53,19 @@
       <section id="entrada" class="entrada" hidden>
         <img src="icons/logo.png" alt="" width="56" height="56">
         <h2>Entra con tu cuenta de Google</h2>
-        <p>Arch lee tus documentos de Drive para ordenarlos aquí. Solo renombra, mueve o fija algo cuando tú lo pides, y nunca borra nada.</p>
+        <p>Arch lee tus carpetas y archivos de Drive para enseñarlos aquí. Solo renombra, mueve o fija algo cuando tú lo pides, y nunca borra nada.</p>
         <button type="button" id="boton-entrar" class="boton boton-principal">Entrar con Google</button>
       </section>
 
       <div id="contenido" hidden>
-        <div class="filtros" id="filtros" aria-label="Tipos de documento"></div>
+        <div class="filtros" id="filtros" aria-label="Tipos de archivo"></div>
         <div id="vista" class="vista"></div>
       </div>
 
       <footer class="pie">
         <p>© 2026 Arch</p>
-        <p class="creditos">Web hecha por
-          <a href="https://www.instagram.com/_criis_.08/" target="_blank" rel="noopener">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".9" fill="currentColor" stroke="none"/></svg>Cristian Mazilu</a>
+        <p class="creditos"><span>Web hecha por</span>
+          <a href="https://www.instagram.com/_criis_.08/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".9" fill="currentColor" stroke="none"/></svg>Cristian Mazilu</a>
         </p>
       </footer>
     </main>
